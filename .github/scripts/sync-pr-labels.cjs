@@ -5,7 +5,7 @@
  */
 const { execFileSync } = require('node:child_process');
 
-module.exports = async () => {
+module.exports = async ({ github, core, context }) => {
 const issueNumber = context.payload.pull_request.number;
 const baseSha = context.payload.pull_request.base.sha;
 const headSha = context.payload.pull_request.head.sha;
