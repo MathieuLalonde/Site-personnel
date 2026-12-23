@@ -3,7 +3,7 @@ import { useState } from 'react';
 interface Props {
   items: string[]
   heading: string
-  onSelectItem: (item: string) => void
+  onSelectItem: (_item: string) => void
 }
 
 function ListGroup({ items, heading, onSelectItem }: Props) {
