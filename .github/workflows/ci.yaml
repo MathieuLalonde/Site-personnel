@@ -4,14 +4,33 @@ on:
   push:
     branches: ['**']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   checks:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
+        with:
+          # Full history only for PR label sync (T3-style size:*); shallow on push.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
+
+      - name: Sync PR labels (size, dependencies)
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const syncPrLabels = require('./.github/scripts/sync-pr-labels.cjs');
+            await syncPrLabels({ github, core, context });
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
