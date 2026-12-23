@@ -14,7 +14,9 @@ function BlogPage() {
   const qtyParam = searchParams.get('qty');
 
   const label = labelParam || '';
-  const quantity = qtyParam ? Number(qtyParam) : 0;
+  const quantity = qtyParam
+    ? Number(qtyParam)
+    : 0;
 
   return (
     <>

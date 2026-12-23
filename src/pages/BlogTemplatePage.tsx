@@ -30,7 +30,9 @@ function BlogTemplatePage() {
       fetchedPost.author = (post.author ? post.author : 'No title given');
       fetchedPost.photo = (post.photo ? post.photo : 'statique.webp');
       fetchedPost.postDate = (post.postDate ? post.postDate : 'No title given');
-      fetchedPost.categories = (post.categories ? post.categories : ['No title given']);
+      fetchedPost.categories = (post.categories
+        ? post.categories
+        : ['No title given']);
       fetchedPost.content = (post.content ? post.content : 'No content given');
       postFound = true;
       break;
@@ -49,7 +51,12 @@ function BlogTemplatePage() {
         <div className="blog-header__container">
           <Glitch>
             <div className="blog-header__top-info">
-              <h1 className={fetchedPost.title.includes('ç') || fetchedPost.title.includes('j') || fetchedPost.title.includes('é') ? 'titre_avec_cedille' : ''}>{fetchedPost.title}</h1>
+              <h1 className={fetchedPost.title.includes('ç') || fetchedPost.title.includes('j') || fetchedPost.title.includes('é')
+                ? 'titre_avec_cedille'
+                : ''}
+              >
+                {fetchedPost.title}
+              </h1>
               <div className="subheading">Le blogue de Mathieu Lalonde.</div>
             </div>
           </Glitch>

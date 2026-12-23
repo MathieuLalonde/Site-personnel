@@ -9,7 +9,9 @@ function expectNotFoundContent() {
 
 describe('app routes', () => {
   it('renders the /404 not-found screen', async () => {
-    const router = createMemoryRouter(routes, { initialEntries: ['/404'] });
+    const router = createMemoryRouter(routes, {
+      initialEntries: ['/404'],
+    });
     render(<RouterProvider router={router} />);
 
     expect(await screen.findByRole('heading', { name: /Oups/i })).toBeInTheDocument();
@@ -17,7 +19,9 @@ describe('app routes', () => {
   });
 
   it('renders not-found for unknown paths', async () => {
-    const router = createMemoryRouter(routes, { initialEntries: ['/no-such-route-here'] });
+    const router = createMemoryRouter(routes, {
+      initialEntries: ['/no-such-route-here'],
+    });
     render(<RouterProvider router={router} />);
 
     await screen.findByRole('heading', { name: /Oups/i });
@@ -35,7 +39,9 @@ describe('app routes', () => {
   });
 
   it('renders not-found under /webdev for unknown child paths', async () => {
-    const router = createMemoryRouter(routes, { initialEntries: ['/webdev/no-such-project'] });
+    const router = createMemoryRouter(routes, {
+      initialEntries: ['/webdev/no-such-project'],
+    });
     render(<RouterProvider router={router} />);
 
     await screen.findByRole('heading', { name: /Oups/i });
@@ -43,7 +49,9 @@ describe('app routes', () => {
   });
 
   it('renders the introduction page', async () => {
-    const router = createMemoryRouter(routes, { initialEntries: ['/introduction'] });
+    const router = createMemoryRouter(routes, {
+      initialEntries: ['/introduction'],
+    });
     render(<RouterProvider router={router} />);
 
     expect(await screen.findByRole('heading', { name: /Introduction/i })).toBeInTheDocument();

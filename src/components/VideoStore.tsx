@@ -14,7 +14,9 @@ function VideoStore({ label = '' }: Props) {
     );
   };
 
-  const results = label ? search() : videostore;
+  const results = label
+    ? search()
+    : videostore;
 
   return (
     <div className="videostore">
