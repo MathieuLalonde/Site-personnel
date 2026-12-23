@@ -90,12 +90,18 @@ function buildPostList(): BlogPost[] {
       photo: m.photo ?? '',
       abstract: m.abstract ?? '',
       postDate: m.postDate ?? 'No date given',
-      categories: categories.length ? categories : ['no label given'],
-      content: content.trim() ? content : 'No content given',
+      categories: categories.length
+        ? categories
+        : ['no label given'],
+      content: content.trim()
+        ? content
+        : 'No content given',
     });
   }
 
-  out.sort((a, b) => (a.postDate < b.postDate ? 1 : -1));
+  out.sort((a, b) => (a.postDate < b.postDate
+    ? 1
+    : -1));
   return out;
 }
 

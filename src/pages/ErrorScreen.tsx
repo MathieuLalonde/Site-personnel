@@ -23,7 +23,9 @@ export function ErrorScreen({ errorName, showFooter = true }: ErrorScreenProps) 
         </div>
 
         <div style={{ height: '100%' }} />
-        {showFooter ? <Footer /> : null}
+        {showFooter
+          ? <Footer />
+          : null}
       </div>
     </>
   );

@@ -30,7 +30,12 @@ function PageTitle({ children = '', noSiteName = false, description = '' }: Prop
       }
       meta.content = description;
     }
-  }, [siteName, description, children, noSiteName]);
+  }, [
+    siteName,
+    description,
+    children,
+    noSiteName,
+  ]);
 
   return null;
 }

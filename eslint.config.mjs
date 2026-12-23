@@ -31,11 +31,17 @@ export default antfu(
         },
       ],
       'style/arrow-parens': ['error', 'always'],
-      'style/quotes': ['error', 'single', { avoidEscape: true }],
+      'style/quotes': [
+        'error',
+        'single',
+        { avoidEscape: true },
+      ],
       'no-console': 'warn',
       'eol-last': ['warn', 'always'],
       'e18e/prefer-array-at': 'off',
       'e18e/prefer-array-to-sorted': 'off',
+      // markdown-to-jsx passes element bodies via `children` prop by design
+      'react/jsx-no-children-prop': 'off',
     },
   },
   {

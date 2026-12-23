@@ -4,7 +4,14 @@ import { Outlet } from 'react-router-dom';
 import Footer from './Footer';
 import NavBar from './NavBar';
 
-const SPLASH_WORDS = ['Créer. ', 'Coder. ', 'Collaborer. ', 'Communiquer. ', 'Captiver. ', 'Concevoir. '] as const;
+const SPLASH_WORDS = [
+  'Créer. ',
+  'Coder. ',
+  'Collaborer. ',
+  'Communiquer. ',
+  'Captiver. ',
+  'Concevoir. ',
+] as const;
 
 function Splash() {
   const [count, setCount] = useState(0);
@@ -12,8 +19,12 @@ function Splash() {
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setCount((c) => (c + 1 < SPLASH_WORDS.length ? c + 1 : 0));
-      setSplashVariant((v) => (v < 1 ? 1 : 0));
+      setCount((c) => (c + 1 < SPLASH_WORDS.length
+        ? c + 1
+        : 0));
+      setSplashVariant((v) => (v < 1
+        ? 1
+        : 0));
     }, 1200);
     return () => clearInterval(interval);
   }, []);

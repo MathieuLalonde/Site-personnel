@@ -18,7 +18,9 @@ function PostList({ label = '', quantity }: Props) {
     );
   };
 
-  const results = label ? search() : postList;
+  const results = label
+    ? search()
+    : postList;
   const qty = quantity || results.length;
 
   return (
@@ -59,7 +61,9 @@ function PostList({ label = '', quantity }: Props) {
                   : (
                       <MarkdownToJsx
                         children={`${post.content.split(' ').slice(0, 20).join(' ')}...`}
-                        options={{ overrides: { VideoPlayer: Blank } }}
+                        options={{
+                          overrides: { VideoPlayer: Blank },
+                        }}
                       />
                     )}
 
