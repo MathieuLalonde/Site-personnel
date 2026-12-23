@@ -1,150 +1,171 @@
 name: Dependabot Auto-merge
 
+# After CI succeeds on a Dependabot pull_request, try squash-merge minor/patch
+# updates. Human PRs do not get a spurious automerge check (CAMAQ pattern).
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  pull_request_target:
-    types: [synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Dependabot PR number to try merging
+        required: true
+        type: string
 
 permissions:
   pull-requests: write
   contents: write
   checks: read
   statuses: read
+  actions: read
 
 concurrency:
-  group: dependabot-automerge-${{ github.event.pull_request.number || github.run_id }}
+  group: dependabot-automerge-${{ github.event.workflow_run.head_branch || github.event.inputs.pr_number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   automerge:
     if: |
-      (github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]') ||
-      (github.event_name == 'workflow_dispatch')
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'pull_request' &&
+       startsWith(github.event.workflow_run.head_branch, 'dependabot/'))
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
-      - name: Read Dependabot metadata
-        id: meta
-        uses: dependabot/fetch-metadata@v3
-
-      - name: Skip major and 0.x minor/patch updates
-        uses: actions/github-script@v9
-        id: skip
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const { owner, repo } = context.repo;
-            const pr = context.payload.pull_request;
-            const updateType = "${{ steps.meta.outputs.update-type }}";
-
-            // Dependabot metadata
-            const nameMatch = pr.title.match(/bump (\S+) from/);
-            const versionMatch = pr.title.match(/ to ([0-9]+\.[0-9]+\.[0-9]+)/);
-
-            const depName = nameMatch ? nameMatch[1] : null;
-            const depVersion = versionMatch ? versionMatch[1] : null;
-
-            if (!depName || !depVersion) {
-              core.notice(`Could not parse dependency or version from PR title '${pr.title}' → skipping`);
-              process.exit(0); // safe skip
-            }
-
-            // If it's a major update → skip
-            if (updateType === "version-update:semver-major") {
-              core.notice(`Major update for ${depName} → manual review required.`);
-              process.exit(0);
-            }
-
-            // If it's semver-minor/patch BUT major is 0 → skip too
-            const major = parseInt(depVersion.split(".")[0], 10);
-            if (major === 0) {
-              core.notice(`0.x update for ${depName} (${depVersion}) → manual review required.`);
-              process.exit(0);
-            }
-
-      - name: Wait until PR is mergeable
-        id: pr
+      - name: Resolve Dependabot PR and decide merge
+        id: decide
         uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.AUTO_MERGE_TOKEN || secrets.GITHUB_TOKEN }}
           script: |
-            const pr = context.payload.pull_request;
-            if (!pr) { core.notice("No PR → skip"); process.exit(0); }
+            const { owner, repo } = context.repo;
+            let pull = null;
 
-            const data = (await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: pr.number
-            })).data;
-
-            core.setOutput("mergeable", data.mergeable === null ? "unknown" : data.mergeable.toString());
-            core.setOutput("mergeable_state", data.mergeable_state || "unknown");
-            core.setOutput("head_ref", data.head?.ref || "");
-            core.setOutput("sha", data.head?.sha || "");
-
-      - name: Verify checks and statuses
-        id: checks
-        uses: actions/github-script@v9
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const sha = "${{ steps.pr.outputs.sha }}";
-            if (!sha) { core.notice("No SHA → skip"); process.exit(0); }
-
-            const combined = await github.rest.repos.getCombinedStatusForRef({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              ref: sha
-            });
-
-            const statusesOK = combined.state === 'success' || (combined.statuses || []).length === 0;
-
-            let checksOK = true;
-            try {
-              const ok = new Set(['success','neutral','skipped']);
-              const runs = (await github.rest.checks.listForRef({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                ref: sha,
-                filter: 'latest'
-              })).data.check_runs || [];
-
-              checksOK = runs.every(cr => ok.has(cr.conclusion || 'success'));
-            } catch {}
-
-            if (!statusesOK || !checksOK) {
-              core.notice(`Checks not passing → skip merge`);
-              process.exit(0);
+            if (context.eventName === 'workflow_dispatch') {
+              const number = parseInt('${{ github.event.inputs.pr_number }}', 10);
+              if (!number) {
+                core.notice('No pr_number → skip');
+                return;
+              }
+              pull = (await github.rest.pulls.get({ owner, repo, pull_number: number })).data;
+            } else {
+              const run = context.payload.workflow_run;
+              const listed = run.pull_requests || [];
+              if (listed.length > 0) {
+                pull = (await github.rest.pulls.get({
+                  owner, repo, pull_number: listed[0].number
+                })).data;
+              } else if (run.head_sha) {
+                const found = await github.rest.pulls.list({
+                  owner, repo, state: 'open', per_page: 50
+                });
+                pull = found.data.find((p) => p.head.sha === run.head_sha) || null;
+              }
             }
+
+            if (!pull) {
+              core.notice('No open PR for this CI run → skip');
+              return;
+            }
+            if (pull.user?.login !== 'dependabot[bot]') {
+              core.notice(`PR #${pull.number} author is ${pull.user?.login} → skip`);
+              return;
+            }
+            if (pull.draft) {
+              core.notice(`PR #${pull.number} is draft → skip`);
+              return;
+            }
+
+            const title = pull.title || '';
+            core.info(`Dependabot PR #${pull.number}: ${title}`);
+
+            if (/\bgroup\b/i.test(title)) {
+              core.notice('Grouped Dependabot PR → allow auto-merge');
+            } else {
+              const semver = title.match(
+                /from\s+v?(\d+)\.(\d+)\.(\d+)\s+to\s+v?(\d+)\.(\d+)\.(\d+)/i
+              );
+              if (semver) {
+                const fromMajor = parseInt(semver[1], 10);
+                const toMajor = parseInt(semver[4], 10);
+                const toMinor = parseInt(semver[5], 10);
+                const toPatch = parseInt(semver[6], 10);
+                if (toMajor > fromMajor) {
+                  core.notice(`Major update (${title}) → manual review`);
+                  return;
+                }
+                if (toMajor === 0) {
+                  core.notice(`0.x update (${toMajor}.${toMinor}.${toPatch}) → manual review`);
+                  return;
+                }
+              } else {
+                const coarse = title.match(/from\s+v?(\d+)(?:\.(\d+))?(?:\.(\d+))?\s+to\s+v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/i);
+                if (coarse) {
+                  const fromMajor = parseInt(coarse[1], 10);
+                  const toMajor = parseInt(coarse[4], 10);
+                  if (toMajor > fromMajor) {
+                    core.notice(`Major update (${title}) → manual review`);
+                    return;
+                  }
+                  if (toMajor === 0) {
+                    core.notice(`0.x update (${title}) → manual review`);
+                    return;
+                  }
+                } else if (!/bump /i.test(title)) {
+                  core.notice(`Unrecognized Dependabot title (${title}) → skip`);
+                  return;
+                }
+              }
+            }
+
+            if (pull.mergeable === false) {
+              core.notice(`PR #${pull.number} not mergeable (state=${pull.mergeable_state}) → skip`);
+              return;
+            }
+            if (pull.mergeable !== true) {
+              await new Promise((r) => setTimeout(r, 5000));
+              pull = (await github.rest.pulls.get({
+                owner, repo, pull_number: pull.number
+              })).data;
+              if (pull.mergeable !== true) {
+                core.notice(`PR #${pull.number} still not mergeable (state=${pull.mergeable_state}) → skip`);
+                return;
+              }
+            }
+
+            core.setOutput('number', String(pull.number));
+            core.setOutput('head_ref', pull.head?.ref || '');
+            core.setOutput('merge', 'true');
 
       - name: Merge PR (squash)
         id: merge
-        if: |
-          steps.meta.outputs.update-type == 'version-update:semver-patch' ||
-          steps.meta.outputs.update-type == 'version-update:semver-minor'
+        if: steps.decide.outputs.merge == 'true'
         uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.AUTO_MERGE_TOKEN || secrets.GITHUB_TOKEN }}
           script: |
             const { owner, repo } = context.repo;
-            const number = context.payload.pull_request.number;
-
-            await github.rest.pulls.merge({
+            const number = parseInt('${{ steps.decide.outputs.number }}', 10);
+            const result = await github.rest.pulls.merge({
               owner, repo, pull_number: number, merge_method: 'squash'
             });
-            core.setOutput("merged", result.data.merged ? "true" : "false");
+            core.setOutput('merged', result.data.merged === true ? 'true' : 'false');
+            if (result.data.merged) {
+              core.info(`Merged PR #${number}`);
+            }
 
-      - name: Delete branch (Best effort)
-        if: ${{ steps.merge.outputs.merged == 'true' || false }}
+      - name: Delete branch (best effort)
+        if: steps.merge.outputs.merged == 'true'
         uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const { owner, repo } = context.repo;
-            const ref = "heads/${{ steps.pr.outputs.head_ref }}";
-
+            const ref = 'heads/${{ steps.decide.outputs.head_ref }}';
             try {
               await github.rest.git.deleteRef({ owner, repo, ref });
             } catch (e) {

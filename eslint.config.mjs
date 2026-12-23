@@ -5,6 +5,7 @@ export default antfu(
   {
     react: true,
     ignores: [
+      '**/.github/scripts/**',
       '**/dist/**',
       '**/coverage/**',
       'public/**',
