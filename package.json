@@ -38,7 +38,7 @@
   "devDependencies": {
     "@antfu/eslint-config": "^8.3.0",
     "@eslint-react/eslint-plugin": "^3.0.0",
-    "@fullhuman/postcss-purgecss": "^8.0.0",
+    "@fullhuman/postcss-purgecss": "^9.1.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
